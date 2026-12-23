@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a2e">
+<meta name="description" content="DAVA Speak is a free, multilingual communication app with offline phrase boards and device speech.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DAVA Speak">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>DAVA Speak</title>
+<style>
+  :root {
+    --bg: #1a1a2e; --card: #16213e; --active: #0f3460; --strip: #0d0d1a;
+    --fg: #ffffff; --muted: #a0a0c0; --accent: #e94560; --ok: #3ecf8e;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  body { padding: env(safe-area-inset-top) 16px 24px; max-width: 1200px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 0 6px; }
+  h1 { font-size: 1.25rem; margin: 0; flex: 1 1 auto; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+  .langbar { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 0 12px; align-items: center; }
+  .lang { background: var(--card); padding: 14px 22px; border-radius: 12px; font-size: 1.1rem; font-weight: 700; }
+  .lang.on { background: var(--accent); }
+  .gender { margin-left: auto; display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: .9rem; }
+  .gender .tool { padding: 12px 16px; font-size: 1rem; }
+  .tool { background: var(--card); padding: 10px 14px; border-radius: 10px; font-size: .95rem; }
+  .tool.on { background: var(--accent); }
+  #now { background: var(--strip); border-radius: 14px; padding: 14px 18px; min-height: 64px;
+    font-size: clamp(1.3rem, 4vw, 2.2rem); font-weight: 700; display: flex; align-items: center; margin-bottom: 4px; }
+  #now.idle { color: var(--muted); font-weight: 400; font-size: 1rem; }
+  #notice { background: #4a3b12; color: #ffd98a; border-radius: 10px; padding: 10px 14px; margin: 8px 0; display: none; }
+  h2 { color: var(--accent); font-size: .9rem; letter-spacing: .08em; margin: 22px 4px 8px; text-transform: uppercase; display: flex; gap: 10px; align-items: center; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .tile { position: relative; }
+  .phrase { width: 100%; min-height: 84px; background: var(--card); border-radius: 14px;
+    padding: 16px 14px; font-size: 1.15rem; font-weight: 700; line-height: 1.25; }
+  .phrase:active, .phrase.speaking { background: var(--active); }
+  body.editing .phrase { padding-top: 40px; }
+  .edit-ctl { position: absolute; top: 4px; right: 4px; display: flex; gap: 4px; }
+  .edit-ctl button { background: #000a; border-radius: 8px; padding: 4px 9px; font-size: .95rem; }
+  .add-tile { width: 100%; min-height: 84px; border: 2px dashed #3a3a6a; background: transparent; color: var(--muted); border-radius: 14px; font-size: 1rem; }
+  .small { background: var(--card); border-radius: 8px; padding: 4px 10px; font-size: .8rem; color: var(--muted); }
+  #editbar { display: none; gap: 8px; flex-wrap: wrap; padding: 8px 0; }
+  body.editing #editbar { display: flex; }
+  body:not(.editing) .edit-ctl, body:not(.editing) .add-tile, body:not(.editing) .cat-ctl { display: none; }
+  dialog { background: var(--bg); color: var(--fg); border: 1px solid #3a3a6a; border-radius: 16px; padding: 20px; width: min(520px, 94vw); }
+  dialog::backdrop { background: #000a; }
+  label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: .9rem; }
+  input, select { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #3a3a6a; background: var(--card); color: var(--fg); font: inherit; font-size: 1.05rem; }
+  .row { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .primary { background: var(--accent); padding: 12px 20px; border-radius: 10px; font-weight: 700; }
+  .secondary { background: var(--card); padding: 12px 20px; border-radius: 10px; }
+  #status { color: var(--muted); font-size: .9rem; margin-top: 8px; min-height: 1.2em; }
+  .hint { color: var(--muted); font-size: .85rem; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🗣 DAVA Speak</h1>
+  <button class="tool on" id="btnAddQuick">＋ Add phrase</button>
+  <button class="tool" id="btnEdit" aria-pressed="false">✎ Edit / settings</button>
+  <button class="tool" id="btnInstall">⬇ Install app</button>
+</header>
+<div id="appStatus" class="hint" role="status" aria-live="polite" style="margin:4px 0 8px"></div>
+
+<div class="langbar" id="langbar"></div>
+<div id="now" class="idle">Tap a phrase to speak it.</div>
+<div id="notice"></div>
+<div class="hint" style="margin:2px 4px 0">Tip: press and hold any phrase to correct it.</div>
+
+<div id="editbar">
+  <button class="tool" id="btnAddLang">＋ Language</button>
+  <button class="tool" id="btnAddCat">＋ Category</button>
+  <button class="tool" id="btnSuggest">✨ Suggest new phrases now</button>
+  <button class="tool" id="btnAI">⚙ AI settings</button>
+  <button class="tool" id="btnFill">🌐 Fill missing translations (needs wifi)</button>
+  <button class="tool" id="btnExport">⬇ Export</button>
+  <button class="tool" id="btnImport">⬆ Import</button>
+  <button class="tool" id="btnReset">↺ Reset to defaults</button>
+  <input type="file" id="fileIn" accept=".json,application/json" hidden>
+</div>
+<div id="fillStatus" class="hint"></div>
+
+<main id="main"></main>
+
+<!-- Add / edit phrase -->
+<dialog id="dlgPhrase">
+  <h3 id="dlgPhraseTitle" style="margin-top:0">Phrase</h3>
+  <label for="selCat">Category</label>
+  <select id="selCat"></select>
+  <div id="phraseFields"></div>
+  <div class="hint">Type the phrase in any language. With wifi, "Auto-translate" fills the empty ones (please check them). <b>Male / female:</b> where a word ends differently, write both endings in braces, male then female, like <b>stanc{o|a}</b> or <b>cansad{o|a}</b>. The app picks the right one for the speaker.</div>
+  <div id="status"></div>
+  <div class="row">
+    <button class="secondary" id="btnTranslate">🌐 Auto-translate</button>
+    <button class="primary" id="btnSavePhrase">Save</button>
+    <button class="secondary" id="btnCancelPhrase">Cancel</button>
+  </div>
+</dialog>
+
+<!-- Add language -->
+<dialog id="dlgLang">
+  <h3 style="margin-top:0">Add a language</h3>
+  <label>Name shown on the button (e.g. Français)</label><input id="lgName">
+  <label>Voice code (e.g. fr-FR, pt-BR, de-DE)</label><input id="lgCode" placeholder="fr-FR">
+  <label>Flag emoji (optional)</label><input id="lgFlag" placeholder="🇫🇷">
+  <div class="hint">After adding, use "Fill missing translations" while on wifi. The device needs a voice for that language installed to speak it.</div>
+  <div class="row">
+    <button class="primary" id="btnSaveLang">Add</button>
+    <button class="secondary" id="btnCancelLang">Cancel</button>
+  </div>
+</dialog>
+
+<!-- AI settings -->
+<dialog id="dlgAI">
+  <h3 style="margin-top:0">Let the app learn new phrases</h3>
+  <label>Where do new phrases come from?</label>
+  <select id="aiProvider">
+    <option value="off">Off (only phrases a caregiver adds)</option>
+    <option value="ollama">Ollama on my computer (free, private, home wifi only)</option>
+    <option value="claude">Claude (needs an API key, works on any internet)</option>
+  </select>
+  <div id="aiOllama">
+    <label>Computer address</label><input id="aiUrl" placeholder="http://192.168.1.50:11434">
+    <label>Model name</label><input id="aiModel" placeholder="llama3.1:8b">
+    <div class="hint">On that computer, Ollama must allow other devices. For a local network, configure OLLAMA_HOST=0.0.0.0 and suitable OLLAMA_ORIGINS, then restart Ollama. Important: this app is hosted over HTTPS; browsers may block a plain HTTP Ollama address as mixed content. Use an HTTPS-protected Ollama endpoint or run the app locally on the same computer. Do not expose Ollama directly to the public internet.</div>
+  </div>
+  <div id="aiClaude">
+    <label>Claude API key</label><input id="aiKey" type="password" placeholder="sk-ant-..." autocomplete="off">
+    <div class="hint">Your key is kept in memory only until this page is closed or refreshed; it is not saved in browser storage. It is sent directly from this device to Anthropic when you request AI phrases. A public static website cannot hide a key from the person using the browser. Use your own key with a strict spending limit, and do not enter a shared or organization-wide key.</div>
+  </div>
+  <label style="display:flex;gap:10px;align-items:center;margin-top:14px">
+    <input type="checkbox" id="aiAuto" style="width:auto"> Add new phrases automatically about once a day when online
+  </label>
+  <div class="hint">New phrases appear in the "✨ New" category. A caregiver can keep them (move to another category) or delete them. AI requests may send category names, frequently used phrases, and existing English phrases to the provider you select. Do not use AI features with confidential or identifying information.</div>
+  <div class="row">
+    <button class="primary" id="btnSaveAI">Save</button>
+    <button class="secondary" id="btnCancelAI">Cancel</button>
+  </div>
+</dialog>
+
+<!-- Add category -->
+<dialog id="dlgCat">
+  <h3 style="margin-top:0">Add a category</h3>
+  <label>Category name</label><input id="catName" placeholder="Family">
+  <div class="row">
+    <button class="primary" id="btnSaveCat">Add</button>
+    <button class="secondary" id="btnCancelCat">Cancel</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+/* ───────────────────────── Defaults (same format as phrases.json) ───────────────────────── */
+const DEFAULTS = {
+  languages: {
+    "English":  { code: "en-US", flag: "🇺🇸" },
+    "Italiano": { code: "it-IT", flag: "🇮🇹" },
+    "Español":  { code: "es-ES", flag: "🇪🇸" }
+  },
+  phrases: {
+    "Needs": [
+      { "English": "I need water", "Italiano": "Ho bisogno di acqua", "Español": "Necesito agua" },
+      { "English": "I need food", "Italiano": "Ho bisogno di cibo", "Español": "Necesito comer" },
+      { "English": "I need to use the bathroom", "Italiano": "Ho bisogno del bagno", "Español": "Necesito el baño" },
+      { "English": "I need to rest", "Italiano": "Ho bisogno di riposare", "Español": "Necesito descansar" },
+      { "English": "I need my medication", "Italiano": "Ho bisogno delle mie medicine", "Español": "Necesito mis medicamentos" },
+      { "English": "I am in pain", "Italiano": "Ho dolore", "Español": "Tengo dolor" },
+      { "English": "I am too cold", "Italiano": "Ho troppo freddo", "Español": "Tengo mucho frío" },
+      { "English": "I am too hot", "Italiano": "Ho troppo caldo", "Español": "Tengo mucho calor" }
+    ],
+    "Feelings": [
+      { "English": "I feel good", "Italiano": "Mi sento bene", "Español": "Me siento bien" },
+      { "English": "I feel bad", "Italiano": "Mi sento male", "Español": "Me siento mal" },
+      { "English": "I am tired", "Italiano": "Sono stanc{o|a}", "Español": "Estoy cansad{o|a}" },
+      { "English": "I am happy", "Italiano": "Sono felice", "Español": "Estoy feliz" },
+      { "English": "I am worried", "Italiano": "Sono preoccupat{o|a}", "Español": "Estoy preocupad{o|a}" },
+      { "English": "I am uncomfortable", "Italiano": "Mi sento a disagio", "Español": "Me siento incómod{o|a}" }
+    ],
+    "Responses": [
+      { "English": "Yes", "Italiano": "Sì", "Español": "Sí" },
+      { "English": "No", "Italiano": "No", "Español": "No" },
+      { "English": "Thank you", "Italiano": "Grazie", "Español": "Gracias" },
+      { "English": "Please wait", "Italiano": "Aspetta per favore", "Español": "Por favor espera" },
+      { "English": "Please repeat that", "Italiano": "Puoi ripetere?", "Español": "¿Puedes repetirlo?" },
+      { "English": "I understand", "Italiano": "Ho capito", "Español": "Entiendo" },
+      { "English": "I don't understand", "Italiano": "Non capisco", "Español": "No entiendo" }
+    ],
+    "Help": [
+      { "English": "I need help", "Italiano": "Ho bisogno di aiuto", "Español": "Necesito ayuda" },
+      { "English": "Please call someone", "Italiano": "Per favore chiama qualcuno", "Español": "Por favor llama a alguien" },
+      { "English": "Call the doctor", "Italiano": "Chiama il medico", "Español": "Llama al médico" },
+      { "English": "It is an emergency", "Italiano": "È un'emergenza", "Español": "Es una emergencia" }
+    ]
+  }
+};
+
+/* ───────────────────────── Storage (never crashes if storage is blocked) ───────────────────────── */
+const KEY = "dava_speak_data_v1";
+const KEY_LANG = "dava_speak_lang_v1";
+let memoryOnly = {};
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) { memoryOnly[k] = v; } }
+function load(k)     { try { return localStorage.getItem(k); } catch (e) { return memoryOnly[k] || null; } }
+
+const clone = o => JSON.parse(JSON.stringify(o));
+function valid(d) {
+  return d && typeof d === "object" && d.languages && d.phrases &&
+         Object.keys(d.languages).length > 0 && typeof d.phrases === "object";
+}
+function loadData() {
+  try { const d = JSON.parse(load(KEY)); if (valid(d)) return d; } catch (e) {}
+  return clone(DEFAULTS);
+}
+let data = loadData();
+let lang = load(KEY_LANG);
+if (!lang || !data.languages[lang]) lang = Object.keys(data.languages)[0];
+let editing = false;
+const save = () => store(KEY, JSON.stringify(data));
+
+/* ───────────────────────── Speaker gender: grammar + voice ───────────────────────── */
+const KEY_GENDER = "dava_speak_gender_v1";
+let gender = load(KEY_GENDER);                 // "m", "f" or null (not chosen yet)
+if (gender !== "m" && gender !== "f") gender = null;
+const MARK = /\{([^{}|]*)\|([^{}|]*)\}/g;     // {male|female}
+const resolveG = t => String(t).replace(MARK, (m, a, b) => gender === "f" ? b : a);
+const FEMALE_RE = /\b(female|woman|zira|hazel|susan|aria|jenny|michelle|elsa|isabella|elvira|dalia|paola|lucia|lucía|laura|helena|sabina|paulina|monica|mónica|samantha|alice|elena|federica|carla|marisol|catalina|ximena|salome|fernanda|sofia|francisca|valentina|amelie|marta)\b/i;
+const MALE_RE   = /\b(male|man|david|mark|george|guy|davis|diego|alvaro|álvaro|pablo|jorge|luca|cosimo|giorgio|alex|daniel|lorenzo|ricardo|enrique|raul|raúl|stefano|rocco|tomas|tomás|andres|andrés|ryan)\b/i;
+
+(function migrateGender() {            // older saved phrases get the male|female endings once
+  if (load("dava_speak_mig_gender1")) return;
+  const map = { "Sono stanco": "Sono stanc{o|a}", "Sono preoccupato": "Sono preoccupat{o|a}",
+    "Estoy cansado": "Estoy cansad{o|a}", "Estoy preocupado": "Estoy preocupad{o|a}", "Me siento incómodo": "Me siento incómod{o|a}" };
+  for (const list of Object.values(data.phrases)) for (const ph of list)
+    for (const k of Object.keys(ph)) if (map[ph[k]]) ph[k] = map[ph[k]];
+  save(); store("dava_speak_mig_gender1", "1");
+})();
+
+/* ───────────────────────── Speech (device voices, native per language) ───────────────────────── */
+let voices = [];
+function refreshVoices() { voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; checkVoiceNotice(); }
+if (window.speechSynthesis) { refreshVoices(); speechSynthesis.onvoiceschanged = refreshVoices; }
+
+function pickVoice(code) {
+  const c = code.toLowerCase(), p = c.split("-")[0];
+  const exact = voices.filter(v => v.lang.toLowerCase().replace("_", "-") === c);
+  const same  = voices.filter(v => v.lang.toLowerCase().replace("_", "-").split("-")[0] === p);
+  const pool  = exact.length ? exact : same;
+  // prefer higher-quality voices when the device exposes them
+  const q = v => /natural|neural|premium|enhanced/i.test(v.name);
+  const want  = gender === "f" ? FEMALE_RE : gender === "m" ? MALE_RE : null;
+  const other = gender === "f" ? MALE_RE : gender === "m" ? FEMALE_RE : null;
+  if (want) { const g = pool.filter(v => want.test(v.name)); const hit = g.find(q) || g[0]; if (hit) return hit; }
+  const rest = other ? pool.filter(v => !other.test(v.name)) : pool;   // avoid a wrong-gender voice when possible
+  return rest.find(q) || rest[0] || pool.find(q) || pool[0] || null;
+}
+function hasVoice(code) { return !!pickVoice(code); }
+
+function speak(text, code, tile) {
+  const now = document.getElementById("now");
+  now.textContent = text; now.classList.remove("idle");
+  if (!window.speechSynthesis) { showNotice("This browser cannot speak. Try Chrome, Edge or Safari."); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickVoice(code);
+  u.lang = code;
+  if (v) u.voice = v;
+  u.rate = 0.95;
+  if (gender) {                          // no matching-gender voice? shift the pitch so it still sounds right
+    const ok  = v && (gender === "f" ? FEMALE_RE : MALE_RE).test(v.name);
+    const bad = !v || (gender === "f" ? MALE_RE : FEMALE_RE).test(v.name);
+    if (!ok && bad) u.pitch = gender === "f" ? 1.25 : 0.75;
+  }
+  if (tile) { tile.classList.add("speaking"); u.onend = u.onerror = () => tile.classList.remove("speaking"); }
+  speechSynthesis.speak(u);
+}
+
+function showNotice(msg) { const n = document.getElementById("notice"); n.textContent = msg; n.style.display = msg ? "block" : "none"; }
+function checkVoiceNotice() {
+  if (!window.speechSynthesis || !voices.length) return;
+  const l = data.languages[lang];
+  if (l && !hasVoice(l.code)) {
+    const seen = [...new Set(voices.map(v => v.lang))].sort().join(", ") || "none";
+    showNotice(`No ${lang} voice (${l.code}) is visible in this browser, so it would be read with the wrong accent. Try opening this file in Microsoft Edge (it has natural Italian and Spanish voices), or install the language voice in Windows: Settings > Time & Language > Speech. Voice languages this browser can see: ${seen}`);
+  } else showNotice("");
+}
+
+/* ───────────────────────── Rendering ───────────────────────── */
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function renderLangBar() {
+  const bar = document.getElementById("langbar"); bar.replaceChildren();
+  for (const [name, meta] of Object.entries(data.languages)) {
+    const b = el("button", "lang" + (name === lang ? " on" : ""), `${meta.flag || "🌐"}  ${name}`);
+    b.onclick = () => { lang = name; store(KEY_LANG, lang); renderAll(); };
+    bar.appendChild(b);
+  }
+  const g = el("div", "gender");
+  g.appendChild(el("span", null, gender ? "Speaker:" : "Who is speaking? →"));
+  for (const [k, label] of [["m", "♂ Male"], ["f", "♀ Female"]]) {
+    const gb = el("button", "tool" + (gender === k ? " on" : ""), label);
+    gb.onclick = () => { gender = k; store(KEY_GENDER, k); renderAll(); };
+    g.appendChild(gb);
+  }
+  bar.appendChild(g);
+}
+
+function renderMain() {
+  const main = document.getElementById("main"); main.replaceChildren();
+  const code = data.languages[lang].code;
+  for (const [cat, list] of Object.entries(data.phrases)) {
+    const h = el("h2", null, cat);
+    const cc = el("span", "cat-ctl");
+    const del = el("button", "small", "delete category");
+    del.onclick = () => {
+      if (confirm(`Delete the category "${cat}" and its ${list.length} phrases?`)) { delete data.phrases[cat]; save(); renderMain(); }
+    };
+    cc.appendChild(del); h.appendChild(cc); main.appendChild(h);
+
+    const grid = el("div", "grid");
+    list.forEach((p, i) => {
+      const text = resolveG(p[lang] || p["English"] || Object.values(p)[0] || "");
+      const tile = el("div", "tile");
+      const b = el("button", "phrase", text);
+      let timer = null, held = false;
+      const stop = () => { clearTimeout(timer); timer = null; };
+      b.addEventListener("pointerdown", () => { held = false; stop(); timer = setTimeout(() => { held = true; openPhrase(cat, i); }, 650); });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, stop));
+      b.addEventListener("contextmenu", e => { e.preventDefault(); openPhrase(cat, i); });
+      b.onclick = () => { if (held) { held = false; return; } countUse(p); speak(text, p[lang] ? code : "en-US", b); };
+      tile.appendChild(b);
+      const ctl = el("div", "edit-ctl");
+      const e = el("button", null, "✎"); e.title = "Edit"; e.onclick = () => openPhrase(cat, i);
+      const d = el("button", null, "✕"); d.title = "Delete";
+      d.onclick = () => { if (confirm(`Delete "${text}"?`)) { list.splice(i, 1); save(); renderMain(); } };
+      ctl.append(e, d); tile.appendChild(ctl); grid.appendChild(tile);
+    });
+    const add = el("button", "add-tile", "＋ Add phrase"); add.onclick = () => openPhrase(cat, -1);
+    grid.appendChild(add); main.appendChild(grid);
+  }
+  checkVoiceNotice();
+}
+function renderAll() { renderLangBar(); renderMain(); }
+
+/* ───────────────────────── Translation (only when online) ───────────────────────── */
+async function translate(text, fromCode, toCode) {
+  const f = fromCode.split("-")[0], t = toCode.split("-")[0];
+  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${f}|${t}`;
+  const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal });
+    const j = await r.json();
+    if (j.responseStatus !== 200 && j.responseStatus !== "200") throw new Error(j.responseDetails || "translation failed");
+    return j.responseData.translatedText;
+  } finally { clearTimeout(to); }
+}
+
+/* ───────────────────────── Add / edit phrase dialog ───────────────────────── */
+const dlgPhrase = document.getElementById("dlgPhrase");
+let editTarget = null;
+
+function openPhrase(cat, idx) {
+  editTarget = { cat, idx };
+  document.getElementById("dlgPhraseTitle").textContent = idx >= 0 ? "Edit phrase" : "Add phrase";
+  const sel = document.getElementById("selCat"); sel.replaceChildren();
+  for (const c of Object.keys(data.phrases)) { const o = el("option", null, c); o.value = c; if (c === cat) o.selected = true; sel.appendChild(o); }
+  const box = document.getElementById("phraseFields"); box.replaceChildren();
+  const existing = idx >= 0 ? data.phrases[cat][idx] : {};
+  const names = Object.keys(data.languages).sort((a, b) => (b === lang) - (a === lang));   // current language first
+  for (const name of names) {
+    const lab = el("label", null, `${data.languages[name].flag || ""} ${name}`);
+    const inp = el("input"); inp.dataset.lang = name; inp.value = existing[name] || ""; inp.autocomplete = "off";
+    inp.onkeydown = e => { if (e.key === "Enter") document.getElementById("btnSavePhrase").click(); };
+    box.append(lab, inp);
+  }
+  document.getElementById("status").textContent = navigator.onLine
+    ? "Type it in one language. The others are translated for you when you save."
+    : "No wifi: type it in each language you want, or leave the others empty.";
+  dlgPhrase.showModal();
+  box.querySelector("input").focus();
+}
+document.getElementById("btnAddQuick").onclick = () => {
+  const cats = Object.keys(data.phrases);
+  if (!cats.length) { data.phrases["General"] = []; save(); }
+  openPhrase(data.phrases[NEW_CAT] ? NEW_CAT : Object.keys(data.phrases)[0], -1);
+};
+
+document.getElementById("btnTranslate").onclick = async () => {
+  const st = document.getElementById("status");
+  const inputs = [...document.querySelectorAll("#phraseFields input")];
+  const source = inputs.find(i => i.value.trim());
+  if (!source) { st.textContent = "Type the phrase in at least one language first."; return; }
+  if (!navigator.onLine) { st.textContent = "No wifi right now. Type the translations by hand, or fill them in later."; return; }
+  st.textContent = "Translating…";
+  try {
+    for (const inp of inputs) {
+      if (inp.value.trim()) continue;
+      inp.value = await translate(source.value.trim(), data.languages[source.dataset.lang].code, data.languages[inp.dataset.lang].code);
+    }
+    st.textContent = "Done. Please check each translation, then Save.";
+  } catch (e) { st.textContent = "Could not translate (" + e.message + "). You can type them by hand."; }
+};
+
+document.getElementById("btnSavePhrase").onclick = async () => {
+  const st = document.getElementById("status");
+  const inputs = [...document.querySelectorAll("#phraseFields input")];
+  const source = inputs.find(i => i.value.trim());
+  if (!source) { st.textContent = "Type a phrase first."; return; }
+  // when online, fill the empty languages automatically before saving
+  if (navigator.onLine) {
+    const empty = inputs.filter(i => !i.value.trim());
+    if (empty.length) {
+      st.textContent = "Translating…";
+      for (const inp of empty) {
+        try { inp.value = await translate(source.value.trim(), data.languages[source.dataset.lang].code, data.languages[inp.dataset.lang].code); }
+        catch (e) { /* save anyway; missing languages can be filled in later */ }
+      }
+    }
+  }
+  const entry = {};
+  inputs.forEach(i => { if (i.value.trim()) entry[i.dataset.lang] = i.value.trim(); });
+  const newCat = document.getElementById("selCat").value;
+  const { cat, idx } = editTarget;
+  if (idx >= 0 && newCat === cat) data.phrases[cat][idx] = entry;      // corrected in place
+  else { if (idx >= 0) data.phrases[cat].splice(idx, 1); data.phrases[newCat].push(entry); }
+  save(); dlgPhrase.close(); renderMain();
+};
+document.getElementById("btnCancelPhrase").onclick = () => dlgPhrase.close();
+
+/* ───────────────────────── Add language / category ───────────────────────── */
+const dlgLang = document.getElementById("dlgLang");
+document.getElementById("btnAddLang").onclick = () => { ["lgName","lgCode","lgFlag"].forEach(i => document.getElementById(i).value = ""); dlgLang.showModal(); };
+document.getElementById("btnCancelLang").onclick = () => dlgLang.close();
+document.getElementById("btnSaveLang").onclick = () => {
+  const name = document.getElementById("lgName").value.trim();
+  const code = document.getElementById("lgCode").value.trim();
+  if (!name || !/^[a-z]{2,3}(-[A-Za-z0-9]{2,4})?$/.test(code)) { alert("Enter a name and a voice code like fr-FR."); return; }
+  if (data.languages[name]) { alert("That language already exists."); return; }
+  data.languages[name] = { code, flag: document.getElementById("lgFlag").value.trim() || "🌐" };
+  save(); dlgLang.close(); lang = name; store(KEY_LANG, lang); renderAll();
+};
+
+const dlgCat = document.getElementById("dlgCat");
+document.getElementById("btnAddCat").onclick = () => { document.getElementById("catName").value = ""; dlgCat.showModal(); };
+document.getElementById("btnCancelCat").onclick = () => dlgCat.close();
+document.getElementById("btnSaveCat").onclick = () => {
+  const n = document.getElementById("catName").value.trim();
+  if (!n) return;
+  if (data.phrases[n]) { alert("That category already exists."); return; }
+  data.phrases[n] = []; save(); dlgCat.close(); renderMain();
+};
+
+/* ───────────────────────── Fill missing translations (online) ───────────────────────── */
+document.getElementById("btnFill").onclick = async () => {
+  const out = document.getElementById("fillStatus");
+  if (!navigator.onLine) { out.textContent = "No wifi right now. Try again when connected."; return; }
+  const jobs = [];
+  for (const [cat, list] of Object.entries(data.phrases))
+    for (const p of list)
+      for (const l of Object.keys(data.languages))
+        if (!p[l]) { const src = Object.keys(data.languages).find(k => p[k]); if (src) jobs.push({ p, l, src }); }
+  if (!jobs.length) { out.textContent = "Nothing missing. Every phrase has every language."; return; }
+  let done = 0, failed = 0;
+  for (const j of jobs) {
+    out.textContent = `Translating ${done + failed + 1} of ${jobs.length}…`;
+    try { j.p[j.l] = await translate(j.p[j.src], data.languages[j.src].code, data.languages[j.l].code); done++; save(); }
+    catch (e) { failed++; if (failed >= 3) break; }
+  }
+  save(); renderMain();
+  out.textContent = `Added ${done} translations${failed ? `, ${failed} failed (stopped; try again later)` : ""}. Please review them in Caregiver mode.`;
+};
+
+/* ───────────────────────── Export / import / reset ───────────────────────── */
+document.getElementById("btnExport").onclick = () => {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "phrases.json";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+const fileIn = document.getElementById("fileIn");
+document.getElementById("btnImport").onclick = () => fileIn.click();
+fileIn.onchange = async () => {
+  const f = fileIn.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!valid(d)) throw new Error("not a phrases file");
+    if (!confirm("Replace the current phrases with the ones in this file?")) return;
+    data = d; if (!data.languages[lang]) lang = Object.keys(data.languages)[0];
+    save(); renderAll();
+  } catch (e) { alert("Could not read that file: " + e.message); }
+  fileIn.value = "";
+};
+document.getElementById("btnReset").onclick = () => {
+  if (confirm("Erase all changes and restore the original phrases?")) { data = clone(DEFAULTS); lang = Object.keys(data.languages)[0]; save(); renderAll(); }
+};
+
+/* ───────────────────────── Caregiver mode toggle ───────────────────────── */
+const btnEdit = document.getElementById("btnEdit");
+btnEdit.onclick = () => {
+  editing = !editing;
+  document.body.classList.toggle("editing", editing);
+  btnEdit.classList.toggle("on", editing);
+  btnEdit.setAttribute("aria-pressed", editing);
+  btnEdit.textContent = editing ? "✔ Done" : "✎ Edit / settings";
+};
+
+/* ───────────────────────── Self-learning: new phrases from AI when online ───────────────────────── */
+const KEY_SET = "dava_speak_settings_v1", KEY_USE = "dava_speak_use_v1";
+const NEW_CAT = "✨ New";
+let claudeSessionKey = ""; // Never persist a Claude API key in localStorage.
+(function removePreviouslyStoredClaudeKey() {
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY_SET) || "{}");
+    if (old && Object.prototype.hasOwnProperty.call(old, "key")) {
+      delete old.key;
+      localStorage.setItem(KEY_SET, JSON.stringify(old));
+    }
+  } catch (e) {}
+})();
+function getSettings() {
+  try {
+    const settings = Object.assign({ provider: "off", url: "http://localhost:11434", model: "llama3.1:8b", auto: false, last: 0 }, JSON.parse(load(KEY_SET) || "{}"));
+    delete settings.key; // Ignore any legacy key even if the migration could not write storage.
+    return settings;
+  } catch (e) { return { provider: "off", url: "http://localhost:11434", model: "llama3.1:8b", auto: false, last: 0 }; }
+}
+const putSettings = s => store(KEY_SET, JSON.stringify(s));
+
+function phraseKey(p) { return (p.English || Object.values(p)[0] || "").toLowerCase(); }
+function getUse() { try { return JSON.parse(load(KEY_USE) || "{}"); } catch (e) { return {}; } }
+function countUse(p) { const u = getUse(), k = phraseKey(p); u[k] = (u[k] || 0) + 1; store(KEY_USE, JSON.stringify(u)); }
+
+function extractJSON(txt) {
+  txt = String(txt).trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
+  if (a < 0 || b < 0) throw new Error("no JSON in reply");
+  return JSON.parse(txt.slice(a, b + 1));
+}
+
+function buildPrompt() {
+  const langs = Object.keys(data.languages);
+  const existing = new Set(), all = [];
+  for (const list of Object.values(data.phrases)) for (const p of list) { const k = phraseKey(p); if (k) { existing.add(k); all.push(k); } }
+  const use = getUse();
+  const top = Object.entries(use).sort((a, b) => b[1] - a[1]).slice(0, 8).map(e => e[0]);
+  return `You help an elderly person who cannot speak or type communicate by tapping phrase buttons that are spoken aloud.
+Categories they use: ${Object.keys(data.phrases).filter(c => c !== NEW_CAT).join(", ")}.
+Phrases they use most: ${top.join("; ") || "(none yet)"}.
+Phrases they already have (do NOT repeat): ${all.slice(0, 80).join("; ")}.
+Suggest 8 NEW short, everyday, practical phrases (at most 10 words each) they are likely to need: comfort, daily routine, family, requests to caregivers, feelings, simple conversation. Calm, kind, first person where natural. No medical advice, no instructions to take medicine.
+Write each phrase in ALL of these languages: ${langs.join(", ")}. Each language value must be natural, correct speech in that language. Where a word ending changes with the speaker gender (for example in Italian and Spanish), write both forms as {masculine|feminine} inside the word, like Sono stanc{o|a} or Estoy cansad{o|a}; otherwise plain text.
+Reply with ONLY JSON in exactly this shape: {"phrases":[{${langs.map(l => `"${l}":"..."`).join(",")}}]}`;
+}
+
+async function askAI(prompt, s) {
+  const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 90000);
+  try {
+    if (s.provider === "ollama") {
+      const r = await fetch(s.url.replace(/\/+$/, "") + "/api/generate", {
+        method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: s.model, prompt, stream: false, format: "json", options: { num_predict: 1200 } })
+      });
+      if (!r.ok) throw new Error("Ollama replied " + r.status);
+      return (await r.json()).response;
+    }
+    if (s.provider === "claude") {
+      if (!claudeSessionKey) throw new Error("Enter your personal Claude API key in AI settings. It is not saved between sessions.");
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST", signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", "x-api-key": claudeSessionKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+        body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 1500, messages: [{ role: "user", content: prompt }] })
+      });
+      if (!r.ok) throw new Error("Claude replied " + r.status);
+      return (await r.json()).content[0].text;
+    }
+    throw new Error("no source chosen");
+  } finally { clearTimeout(to); }
+}
+
+let growing = false;
+async function growVocabulary(manual) {
+  const out = document.getElementById("fillStatus");
+  const s = getSettings();
+  const say = m => { if (manual || editing) out.textContent = m; };
+  if (growing) return;
+  if (s.provider === "off") { say("Choose a source first in ⚙ AI settings."); return; }
+  if (!navigator.onLine) { say("No internet right now. It will try again when connected."); return; }
+  growing = true; say("Asking for new phrases…");
+  try {
+    const parsed = extractJSON(await askAI(buildPrompt(), s));
+    const langs = Object.keys(data.languages), first = langs[0];
+    const have = new Set(); Object.values(data.phrases).forEach(l => l.forEach(p => have.add(phraseKey(p))));
+    let added = 0;
+    for (const item of (parsed.phrases || [])) {
+      if (!item || typeof item !== "object") continue;
+      const entry = {};
+      for (const l of langs) {
+        const v = typeof item[l] === "string" ? item[l].trim() : "";
+        if (v && v.length <= 120 && !/[\u0000-\u001f<>{}\[\]]/.test(v.replace(MARK, "$1"))) entry[l] = v;   // reject odd output, never repair it
+      }
+      const key = (entry.English || entry[first] || "").toLowerCase();
+      if (!key || have.has(key) || Object.keys(entry).length < 1) continue;
+      if (!data.phrases[NEW_CAT]) data.phrases = Object.assign({ [NEW_CAT]: [] }, data.phrases);
+      data.phrases[NEW_CAT].push(entry); have.add(key); added++;
+      if (added >= 8) break;
+    }
+    s.last = Date.now(); putSettings(s); save(); renderMain();
+    say(added ? `Added ${added} new phrases to "${NEW_CAT}". Please review them.` : "No new phrases this time.");
+  } catch (e) { say("Could not get new phrases: " + e.message); }
+  growing = false;
+}
+
+function maybeAutoGrow() {
+  const s = getSettings();
+  if (s.auto && s.provider !== "off" && navigator.onLine && Date.now() - s.last > 24 * 3600 * 1000) growVocabulary(false);
+}
+window.addEventListener("online", () => setTimeout(maybeAutoGrow, 2000));
+
+/* settings dialog */
+const dlgAI = document.getElementById("dlgAI");
+function syncAIFields() {
+  const p = document.getElementById("aiProvider").value;
+  document.getElementById("aiOllama").style.display = p === "ollama" ? "block" : "none";
+  document.getElementById("aiClaude").style.display = p === "claude" ? "block" : "none";
+}
+document.getElementById("aiProvider").onchange = syncAIFields;
+document.getElementById("btnAI").onclick = () => {
+  const s = getSettings();
+  document.getElementById("aiProvider").value = s.provider;
+  document.getElementById("aiUrl").value = s.url; document.getElementById("aiModel").value = s.model;
+  document.getElementById("aiKey").value = claudeSessionKey; document.getElementById("aiAuto").checked = s.auto;
+  syncAIFields(); dlgAI.showModal();
+};
+document.getElementById("btnCancelAI").onclick = () => dlgAI.close();
+document.getElementById("btnSaveAI").onclick = () => {
+  const s = getSettings();
+  s.provider = document.getElementById("aiProvider").value;
+  s.url = document.getElementById("aiUrl").value.trim() || s.url;
+  s.model = document.getElementById("aiModel").value.trim() || s.model;
+  claudeSessionKey = document.getElementById("aiKey").value.trim();
+  // Persist provider preferences, but never the API key.
+  delete s.key;
+  s.auto = document.getElementById("aiAuto").checked;
+  putSettings(s); dlgAI.close();
+  document.getElementById("fillStatus").textContent = s.provider === "off" ? "Self-learning is off." : "Saved. Tap “Suggest new phrases now” to try it.";
+};
+document.getElementById("btnSuggest").onclick = () => growVocabulary(true);
+
+renderAll();
+maybeAutoGrow();
+
+/* ───────────────────────── PWA install + offline status ───────────────────────── */
+(function setupPWA() {
+  const status = document.getElementById("appStatus");
+  const installBtn = document.getElementById("btnInstall");
+  let installPrompt = null;
+
+  function updateStatus() {
+    const net = navigator.onLine ? "Online" : "Offline";
+    status.textContent = `${net} • Your saved phrases stay on this device. Speech works offline when this device has a suitable speech voice installed. Translation and online AI features need a connection.`;
+  }
+  updateStatus();
+  window.addEventListener("online", updateStatus);
+  window.addEventListener("offline", updateStatus);
+
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    installPrompt = event;
+    installBtn.hidden = false;
+  });
+
+  installBtn.addEventListener("click", async () => {
+    if (!installPrompt) {
+      status.textContent = "To install on iPhone or iPad: open this page in Safari, tap Share, then choose Add to Home Screen. On other devices, use the browser menu and choose Install app or Add to Home Screen.";
+      return;
+    }
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installBtn.hidden = true;
+  });
+
+  window.addEventListener("appinstalled", () => {
+    installBtn.hidden = true;
+    status.textContent = "DAVA Speak has been installed.";
+  });
+
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
+        .then(() => { /* Offline cache is managed by the service worker. */ })
+        .catch(err => {
+          console.warn("DAVA Speak service worker registration failed:", err);
+          status.textContent = "Offline installation support could not start in this browser. You can still use the online app.";
+        });
+    });
+  } else {
+    status.textContent = "For install and offline support, open DAVA Speak from its HTTPS website (or localhost), not directly as a file.";
+  }
+})();
+
+</script>
+</body>
+</html>

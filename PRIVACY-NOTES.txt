@@ -1,0 +1,15 @@
+DAVA Speak privacy summary
+
+Local by default:
+- Phrase collections, language selection, speaker selection, usage counts and non-secret AI preferences are stored in the browser on the device.
+- These local records are not automatically synchronized to a server.
+
+External services:
+- Automatic translation sends the phrase being translated to MyMemory's translation service.
+- Claude phrase suggestions send the prompt context and the user's temporary API-key-authenticated request directly to Anthropic.
+- Ollama phrase suggestions send prompt context to the Ollama address configured by the user.
+- The prompt context can include category names, frequently used phrases and existing English phrases.
+
+API key:
+- The updated PWA does not persist the Claude key in localStorage. It exists only in page memory until the page is refreshed or closed.
+- A browser-only app cannot make a key secret from the person operating that browser. Users should use only their own key with a low spending limit.
