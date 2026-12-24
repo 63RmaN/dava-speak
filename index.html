@@ -65,6 +65,7 @@
 <header>
   <h1>🗣 DAVA Speak</h1>
   <button class="tool on" id="btnAddQuick">＋ Add phrase</button>
+  <button class="tool on" id="btnMultiSpeak" aria-pressed="true">🌐 Speak all languages: ON</button>
   <button class="tool" id="btnEdit" aria-pressed="false">✎ Edit / settings</button>
   <button class="tool" id="btnInstall">⬇ Install app</button>
 </header>
@@ -96,7 +97,7 @@
   <label for="selCat">Category</label>
   <select id="selCat"></select>
   <div id="phraseFields"></div>
-  <div class="hint">Type the phrase in any language. With wifi, "Auto-translate" fills the empty ones (please check them). <b>Male / female:</b> where a word ends differently, write both endings in braces, male then female, like <b>stanc{o|a}</b> or <b>cansad{o|a}</b>. The app picks the right one for the speaker.</div>
+  <div class="hint">Type a phrase or single word in any language. When online, DAVA Speak automatically translates any empty language fields when you save (please check the translations). <b>Male / female:</b> where a word ends differently, write both endings in braces, male then female, like <b>stanc{o|a}</b> or <b>cansad{o|a}</b>. The app picks the right one for the speaker.</div>
   <div id="status"></div>
   <div class="row">
     <button class="secondary" id="btnTranslate">🌐 Auto-translate</button>
@@ -227,6 +228,8 @@ const save = () => store(KEY, JSON.stringify(data));
 
 /* ───────────────────────── Speaker gender: grammar + voice ───────────────────────── */
 const KEY_GENDER = "dava_speak_gender_v1";
+const KEY_MULTI_SPEAK = "dava_speak_multilingual_v1";
+let multiSpeak = load(KEY_MULTI_SPEAK) !== "off"; // enabled by default
 let gender = load(KEY_GENDER);                 // "m", "f" or null (not chosen yet)
 if (gender !== "m" && gender !== "f") gender = null;
 const MARK = /\{([^{}|]*)\|([^{}|]*)\}/g;     // {male|female}
@@ -263,23 +266,88 @@ function pickVoice(code) {
 }
 function hasVoice(code) { return !!pickVoice(code); }
 
-function speak(text, code, tile) {
-  const now = document.getElementById("now");
-  now.textContent = text; now.classList.remove("idle");
-  if (!window.speechSynthesis) { showNotice("This browser cannot speak. Try Chrome, Edge or Safari."); return; }
-  speechSynthesis.cancel();
+// Android/Chrome may populate the voice list asynchronously.
+function refreshVoicesWhenReady() {
+  if (!window.speechSynthesis) return;
+  refreshVoices();
+  setTimeout(refreshVoices, 250);
+  setTimeout(refreshVoices, 1000);
+}
+if (window.speechSynthesis) {
+  refreshVoicesWhenReady();
+  window.addEventListener("pageshow", refreshVoicesWhenReady);
+}
+
+function makeUtterance(text, code) {
   const u = new SpeechSynthesisUtterance(text);
   const v = pickVoice(code);
   u.lang = code;
   if (v) u.voice = v;
   u.rate = 0.95;
-  if (gender) {                          // no matching-gender voice? shift the pitch so it still sounds right
-    const ok  = v && (gender === "f" ? FEMALE_RE : MALE_RE).test(v.name);
-    const bad = !v || (gender === "f" ? MALE_RE : FEMALE_RE).test(v.name);
-    if (!ok && bad) u.pitch = gender === "f" ? 1.25 : 0.75;
+  // Android/Chrome may expose generic voice names that do not identify gender.
+  if (gender) {
+    const requested = gender === "f" ? FEMALE_RE : MALE_RE;
+    const voiceName = v ? String(v.name || "") : "";
+    u.pitch = requested.test(voiceName) ? 1.0 : (gender === "f" ? 1.35 : 0.80);
   }
-  if (tile) { tile.classList.add("speaking"); u.onend = u.onerror = () => tile.classList.remove("speaking"); }
+  return u;
+}
+
+let speechRun = 0;
+function speak(text, code, tile) {
+  if (!window.speechSynthesis) { showNotice("This browser cannot speak. Try Chrome, Edge or Safari."); return; }
+  speechRun++;
+  const run = speechRun;
+  speechSynthesis.cancel();
+  const now = document.getElementById("now");
+  now.textContent = text; now.classList.remove("idle");
+  if (tile) tile.classList.add("speaking");
+  const u = makeUtterance(text, code);
+  const finish = () => { if (run === speechRun && tile) tile.classList.remove("speaking"); };
+  u.onend = finish; u.onerror = finish;
   speechSynthesis.speak(u);
+}
+
+function speakPhraseInLanguages(phrase, tile) {
+  if (!window.speechSynthesis) { showNotice("This browser cannot speak. Try Chrome, Edge or Safari."); return; }
+  // Speak the currently selected language first, then every other saved translation.
+  const ordered = [lang, ...Object.keys(data.languages).filter(name => name !== lang)];
+  const queue = ordered
+    .filter(name => typeof phrase[name] === "string" && phrase[name].trim())
+    .map(name => ({ name, text: resolveG(phrase[name]), code: data.languages[name].code }));
+  if (!queue.length) { showNotice("This phrase has no saved translation to speak."); return; }
+  const missing = ordered.filter(name => !phrase[name] || !String(phrase[name]).trim());
+  speechRun++;
+  const run = speechRun;
+  speechSynthesis.cancel();
+  if (tile) tile.classList.add("speaking");
+  const now = document.getElementById("now");
+  let index = 0;
+  function next() {
+    if (run !== speechRun) return;
+    if (index >= queue.length) {
+      if (tile) tile.classList.remove("speaking");
+      if (missing.length) showNotice("Missing translation(s): " + missing.join(", ") + ". Connect to the internet and use Fill missing translations in Edit / settings.");
+      else showNotice("");
+      return;
+    }
+    const item = queue[index++];
+    now.textContent = item.name + ": " + item.text;
+    now.classList.remove("idle");
+    const u = makeUtterance(item.text, item.code);
+    u.onend = next;
+    u.onerror = next;
+    speechSynthesis.speak(u);
+  }
+  next();
+}
+
+function updateMultiSpeakButton() {
+  const b = document.getElementById("btnMultiSpeak");
+  if (!b) return;
+  b.textContent = multiSpeak ? "🌐 Speak all languages: ON" : "🌐 Speak all languages: OFF";
+  b.classList.toggle("on", multiSpeak);
+  b.setAttribute("aria-pressed", String(multiSpeak));
 }
 
 function showNotice(msg) { const n = document.getElementById("notice"); n.textContent = msg; n.style.display = msg ? "block" : "none"; }
@@ -288,7 +356,7 @@ function checkVoiceNotice() {
   const l = data.languages[lang];
   if (l && !hasVoice(l.code)) {
     const seen = [...new Set(voices.map(v => v.lang))].sort().join(", ") || "none";
-    showNotice(`No ${lang} voice (${l.code}) is visible in this browser, so it would be read with the wrong accent. Try opening this file in Microsoft Edge (it has natural Italian and Spanish voices), or install the language voice in Windows: Settings > Time & Language > Speech. Voice languages this browser can see: ${seen}`);
+    showNotice(`No ${lang} voice (${l.code}) is visible in this browser. Speech may use a different accent or language. On Android, check Settings > System > Languages & input > Text-to-speech output (menu names vary), select Speech Services by Google, and install an Italian voice if offered. Available browser voice languages: ${seen}`);
   } else showNotice("");
 }
 
@@ -334,7 +402,12 @@ function renderMain() {
       b.addEventListener("pointerdown", () => { held = false; stop(); timer = setTimeout(() => { held = true; openPhrase(cat, i); }, 650); });
       ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, stop));
       b.addEventListener("contextmenu", e => { e.preventDefault(); openPhrase(cat, i); });
-      b.onclick = () => { if (held) { held = false; return; } countUse(p); speak(text, p[lang] ? code : "en-US", b); };
+      b.onclick = () => {
+        if (held) { held = false; return; }
+        countUse(p);
+        if (multiSpeak) speakPhraseInLanguages(p, b);
+        else speak(text, p[lang] ? code : "en-US", b);
+      };
       tile.appendChild(b);
       const ctl = el("div", "edit-ctl");
       const e = el("button", null, "✎"); e.title = "Edit"; e.onclick = () => openPhrase(cat, i);
@@ -365,6 +438,7 @@ async function translate(text, fromCode, toCode) {
 /* ───────────────────────── Add / edit phrase dialog ───────────────────────── */
 const dlgPhrase = document.getElementById("dlgPhrase");
 let editTarget = null;
+let editOriginal = {};
 
 function openPhrase(cat, idx) {
   editTarget = { cat, idx };
@@ -373,6 +447,7 @@ function openPhrase(cat, idx) {
   for (const c of Object.keys(data.phrases)) { const o = el("option", null, c); o.value = c; if (c === cat) o.selected = true; sel.appendChild(o); }
   const box = document.getElementById("phraseFields"); box.replaceChildren();
   const existing = idx >= 0 ? data.phrases[cat][idx] : {};
+  editOriginal = clone(existing);
   const names = Object.keys(data.languages).sort((a, b) => (b === lang) - (a === lang));   // current language first
   for (const name of names) {
     const lab = el("label", null, `${data.languages[name].flag || ""} ${name}`);
@@ -391,6 +466,15 @@ document.getElementById("btnAddQuick").onclick = () => {
   if (!cats.length) { data.phrases["General"] = []; save(); }
   openPhrase(data.phrases[NEW_CAT] ? NEW_CAT : Object.keys(data.phrases)[0], -1);
 };
+document.getElementById("btnMultiSpeak").onclick = () => {
+  multiSpeak = !multiSpeak;
+  store(KEY_MULTI_SPEAK, multiSpeak ? "on" : "off");
+  updateMultiSpeakButton();
+  document.getElementById("fillStatus").textContent = multiSpeak
+    ? "Multilingual speaking is on. Tapping a phrase will speak its saved translations one after another."
+    : "Multilingual speaking is off. Tapping a phrase speaks only the selected language.";
+};
+updateMultiSpeakButton();
 
 document.getElementById("btnTranslate").onclick = async () => {
   const st = document.getElementById("status");
@@ -413,14 +497,21 @@ document.getElementById("btnSavePhrase").onclick = async () => {
   const inputs = [...document.querySelectorAll("#phraseFields input")];
   const source = inputs.find(i => i.value.trim());
   if (!source) { st.textContent = "Type a phrase first."; return; }
-  // when online, fill the empty languages automatically before saving
+  // For a new phrase, fill blank languages. When editing, if a language was
+  // changed, use that edited version to refresh the other untouched translations.
   if (navigator.onLine) {
-    const empty = inputs.filter(i => !i.value.trim());
-    if (empty.length) {
-      st.textContent = "Translating…";
-      for (const inp of empty) {
-        try { inp.value = await translate(source.value.trim(), data.languages[source.dataset.lang].code, data.languages[inp.dataset.lang].code); }
-        catch (e) { /* save anyway; missing languages can be filled in later */ }
+    const changed = editTarget.idx >= 0
+      ? inputs.filter(i => i.value.trim() && i.value.trim() !== String(editOriginal[i.dataset.lang] || "").trim())
+      : [];
+    const translationSource = changed[0] || source;
+    const targets = changed.length
+      ? inputs.filter(i => i !== translationSource && !changed.includes(i))
+      : inputs.filter(i => !i.value.trim());
+    if (targets.length) {
+      st.textContent = changed.length ? "Updating translations from the edited language…" : "Translating…";
+      for (const inp of targets) {
+        try { inp.value = await translate(translationSource.value.trim(), data.languages[translationSource.dataset.lang].code, data.languages[inp.dataset.lang].code); }
+        catch (e) { /* save anyway; missing or old translations can be filled later */ }
       }
     }
   }
