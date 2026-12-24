@@ -1,7 +1,7 @@
 /* DAVA Speak offline service worker */
 "use strict";
 
-const CACHE_NAME = "dava-speak-shell-v1";
+const CACHE_NAME = "dava-speak-shell-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
