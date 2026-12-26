@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1a1a2e">
-<meta name="description" content="DAVA Speak is a free, multilingual communication app with offline phrase boards and device speech.">
+<meta name="description" content="DAVA Speak is a free multilingual communication, cybersecurity and IT vocabulary app with offline phrase boards and device speech.">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -97,7 +97,7 @@
   <label for="selCat">Category</label>
   <select id="selCat"></select>
   <div id="phraseFields"></div>
-  <div class="hint">Type a phrase or single word in any language. When online, DAVA Speak automatically translates any empty language fields when you save (please check the translations). <b>Male / female:</b> where a word ends differently, write both endings in braces, male then female, like <b>stanc{o|a}</b> or <b>cansad{o|a}</b>. The app picks the right one for the speaker.</div>
+  <div class="hint">Type a phrase or single word in any of the four languages. When online, DAVA Speak automatically translates empty language fields when you save (please review translations). <b>Male / female:</b> where a word ends differently, write both endings in braces, male then female, like <b>stanc{o|a}</b> or <b>cansad{o|a}</b>. The app picks the right one for the speaker.</div>
   <div id="status"></div>
   <div class="row">
     <button class="secondary" id="btnTranslate">🌐 Auto-translate</button>
@@ -112,7 +112,7 @@
   <label>Name shown on the button (e.g. Français)</label><input id="lgName">
   <label>Voice code (e.g. fr-FR, pt-BR, de-DE)</label><input id="lgCode" placeholder="fr-FR">
   <label>Flag emoji (optional)</label><input id="lgFlag" placeholder="🇫🇷">
-  <div class="hint">After adding, use "Fill missing translations" while on wifi. The device needs a voice for that language installed to speak it.</div>
+  <div class="hint">French is preconfigured as Canadian French (fr-CA). For existing entries with missing French, use "Fill missing translations" while online. The device needs a voice for that language installed to speak it.</div>
   <div class="row">
     <button class="primary" id="btnSaveLang">Add</button>
     <button class="secondary" id="btnCancelLang">Cancel</button>
@@ -150,6 +150,7 @@
 <!-- Add category -->
 <dialog id="dlgCat">
   <h3 style="margin-top:0">Add a category</h3>
+  <label>Section</label><select id="catSection"><option value="communication">Communication</option><option value="cyber">Cybersecurity &amp; IT</option></select>
   <label>Category name</label><input id="catName" placeholder="Family">
   <div class="row">
     <button class="primary" id="btnSaveCat">Add</button>
@@ -165,7 +166,8 @@ const DEFAULTS = {
   languages: {
     "English":  { code: "en-US", flag: "🇺🇸" },
     "Italiano": { code: "it-IT", flag: "🇮🇹" },
-    "Español":  { code: "es-ES", flag: "🇪🇸" }
+    "Español":  { code: "es-ES", flag: "🇪🇸" },
+    "Français": { code: "fr-CA", flag: "🇨🇦" }
   },
   phrases: {
     "Needs": [
@@ -200,6 +202,42 @@ const DEFAULTS = {
       { "English": "Please call someone", "Italiano": "Per favore chiama qualcuno", "Español": "Por favor llama a alguien" },
       { "English": "Call the doctor", "Italiano": "Chiama il medico", "Español": "Llama al médico" },
       { "English": "It is an emergency", "Italiano": "È un'emergenza", "Español": "Es una emergencia" }
+    ],
+    "Cybersecurity & IT / Cybersecurity Basics": [
+      { "English": "Cybersecurity", "Italiano": "Sicurezza informatica", "Español": "Ciberseguridad", "Français": "Cybersécurité" },
+      { "English": "Threat", "Italiano": "Minaccia", "Español": "Amenaza", "Français": "Menace" },
+      { "English": "Vulnerability", "Italiano": "Vulnerabilità", "Español": "Vulnerabilidad", "Français": "Vulnérabilité" },
+      { "English": "Malware", "Italiano": "Malware", "Español": "Malware", "Français": "Logiciel malveillant" },
+      { "English": "Ransomware", "Italiano": "Ransomware", "Español": "Ransomware", "Français": "Rançongiciel" },
+      { "English": "Phishing", "Italiano": "Phishing", "Español": "Phishing", "Français": "Hameçonnage" }
+    ],
+    "Cybersecurity & IT / SOC Operations": [
+      { "English": "Security alert", "Italiano": "Avviso di sicurezza", "Español": "Alerta de seguridad", "Français": "Alerte de sécurité" },
+      { "English": "Incident investigation", "Italiano": "Indagine sull'incidente", "Español": "Investigación del incidente", "Français": "Enquête sur l'incident" },
+      { "English": "Analyze the alert", "Italiano": "Analizza l'avviso", "Español": "Analiza la alerta", "Français": "Analysez l'alerte" },
+      { "English": "Isolate the infected computer", "Italiano": "Isola il computer infetto", "Español": "Aísla el equipo infectado", "Français": "Isolez l'ordinateur infecté" },
+      { "English": "Escalate the incident", "Italiano": "Inoltra l'incidente al livello superiore", "Español": "Escala el incidente", "Français": "Faites remonter l'incident" }
+    ],
+    "Cybersecurity & IT / Networking": [
+      { "English": "Network", "Italiano": "Rete", "Español": "Red", "Français": "Réseau" },
+      { "English": "Firewall", "Italiano": "Firewall", "Español": "Cortafuegos", "Français": "Pare-feu" },
+      { "English": "IP address", "Italiano": "Indirizzo IP", "Español": "Dirección IP", "Français": "Adresse IP" },
+      { "English": "Router", "Italiano": "Router", "Español": "Enrutador", "Français": "Routeur" },
+      { "English": "The network is down", "Italiano": "La rete non funziona", "Español": "La red no funciona", "Français": "Le réseau ne fonctionne pas" }
+    ],
+    "Cybersecurity & IT / Systems & Servers": [
+      { "English": "Server", "Italiano": "Server", "Español": "Servidor", "Français": "Serveur" },
+      { "English": "Operating system", "Italiano": "Sistema operativo", "Español": "Sistema operativo", "Français": "Système d'exploitation" },
+      { "English": "Linux", "Italiano": "Linux", "Español": "Linux", "Français": "Linux" },
+      { "English": "Windows", "Italiano": "Windows", "Español": "Windows", "Français": "Windows" },
+      { "English": "Restart the server", "Italiano": "Riavvia il server", "Español": "Reinicia el servidor", "Français": "Redémarrez le serveur" }
+    ],
+    "Cybersecurity & IT / IT Support & Tools": [
+      { "English": "Password reset", "Italiano": "Reimpostazione della password", "Español": "Restablecimiento de contraseña", "Français": "Réinitialisation du mot de passe" },
+      { "English": "Multi-factor authentication", "Italiano": "Autenticazione a più fattori", "Español": "Autenticación multifactor", "Français": "Authentification multifacteur" },
+      { "English": "SIEM", "Italiano": "SIEM", "Español": "SIEM", "Français": "SIEM" },
+      { "English": "Endpoint detection and response", "Italiano": "Rilevamento e risposta degli endpoint", "Español": "Detección y respuesta de endpoints", "Français": "Détection et réponse sur les terminaux" },
+      { "English": "Wazuh", "Italiano": "Wazuh", "Español": "Wazuh", "Français": "Wazuh" }
     ]
   }
 };
@@ -221,10 +259,17 @@ function loadData() {
   return clone(DEFAULTS);
 }
 let data = loadData();
+// Upgrade existing installations without replacing or deleting any saved phrases.
+if (!data.languages["Français"]) data.languages["Français"] = { code: "fr-CA", flag: "🇨🇦" };
+for (const [category, entries] of Object.entries(DEFAULTS.phrases)) {
+  if (category.startsWith("Cybersecurity & IT / ") && !data.phrases[category]) data.phrases[category] = clone(entries);
+}
 let lang = load(KEY_LANG);
 if (!lang || !data.languages[lang]) lang = Object.keys(data.languages)[0];
 let editing = false;
 const save = () => store(KEY, JSON.stringify(data));
+// Persist the additive language/category migration for returning users.
+save();
 
 /* ───────────────────────── Speaker gender: grammar + voice ───────────────────────── */
 const KEY_GENDER = "dava_speak_gender_v1";
@@ -356,7 +401,7 @@ function checkVoiceNotice() {
   const l = data.languages[lang];
   if (l && !hasVoice(l.code)) {
     const seen = [...new Set(voices.map(v => v.lang))].sort().join(", ") || "none";
-    showNotice(`No ${lang} voice (${l.code}) is visible in this browser. Speech may use a different accent or language. On Android, check Settings > System > Languages & input > Text-to-speech output (menu names vary), select Speech Services by Google, and install an Italian voice if offered. Available browser voice languages: ${seen}`);
+    showNotice(`No ${lang} voice (${l.code}) is visible in this browser. Speech may use a different accent or language. On Android, check Settings > System > Languages & input > Text-to-speech output (menu names vary), select Speech Services by Google, and install a voice for the selected language if offered. Available browser voice languages: ${seen}`);
   } else showNotice("");
 }
 
@@ -383,8 +428,17 @@ function renderLangBar() {
 function renderMain() {
   const main = document.getElementById("main"); main.replaceChildren();
   const code = data.languages[lang].code;
-  for (const [cat, list] of Object.entries(data.phrases)) {
-    const h = el("h2", null, cat);
+  const entries = Object.entries(data.phrases);
+  const isCyber = cat => cat.startsWith("Cybersecurity & IT / ");
+  const orderedEntries = [...entries.filter(([cat]) => !isCyber(cat)), ...entries.filter(([cat]) => isCyber(cat))];
+  let cyberHeadingAdded = false;
+  for (const [cat, list] of orderedEntries) {
+    if (isCyber(cat) && !cyberHeadingAdded) {
+      const section = el("h2", null, "🛡 Cybersecurity & IT");
+      section.classList.add("section-heading"); main.appendChild(section); cyberHeadingAdded = true;
+    }
+    const visibleCategory = isCyber(cat) ? cat.slice("Cybersecurity & IT / ".length) : cat;
+    const h = el("h2", null, visibleCategory);
     const cc = el("span", "cat-ctl");
     const del = el("button", "small", "delete category");
     del.onclick = () => {
@@ -444,7 +498,7 @@ function openPhrase(cat, idx) {
   editTarget = { cat, idx };
   document.getElementById("dlgPhraseTitle").textContent = idx >= 0 ? "Edit phrase" : "Add phrase";
   const sel = document.getElementById("selCat"); sel.replaceChildren();
-  for (const c of Object.keys(data.phrases)) { const o = el("option", null, c); o.value = c; if (c === cat) o.selected = true; sel.appendChild(o); }
+  for (const c of Object.keys(data.phrases)) { const o = el("option", null, c.startsWith("Cybersecurity & IT / ") ? "🛡 " + c.slice("Cybersecurity & IT / ".length) : c); o.value = c; if (c === cat) o.selected = true; sel.appendChild(o); }
   const box = document.getElementById("phraseFields"); box.replaceChildren();
   const existing = idx >= 0 ? data.phrases[cat][idx] : {};
   editOriginal = clone(existing);
@@ -539,11 +593,12 @@ document.getElementById("btnSaveLang").onclick = () => {
 };
 
 const dlgCat = document.getElementById("dlgCat");
-document.getElementById("btnAddCat").onclick = () => { document.getElementById("catName").value = ""; dlgCat.showModal(); };
+document.getElementById("btnAddCat").onclick = () => { document.getElementById("catName").value = ""; document.getElementById("catSection").value = "communication"; dlgCat.showModal(); };
 document.getElementById("btnCancelCat").onclick = () => dlgCat.close();
 document.getElementById("btnSaveCat").onclick = () => {
-  const n = document.getElementById("catName").value.trim();
-  if (!n) return;
+  const name = document.getElementById("catName").value.trim();
+  if (!name) return;
+  const n = document.getElementById("catSection").value === "cyber" ? "Cybersecurity & IT / " + name : name;
   if (data.phrases[n]) { alert("That category already exists."); return; }
   data.phrases[n] = []; save(); dlgCat.close(); renderMain();
 };
