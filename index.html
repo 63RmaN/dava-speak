@@ -242,6 +242,47 @@ const DEFAULTS = {
   }
 };
 
+// Canadian French translations for the original communication phrase set.
+// Apply these to defaults and existing saved data without overwriting user edits.
+const FRENCH_DEFAULTS = {
+  "I need water": "J’ai besoin d’eau",
+  "I need food": "J’ai besoin de manger",
+  "I need to use the bathroom": "J’ai besoin d’aller aux toilettes",
+  "I need to rest": "J’ai besoin de me reposer",
+  "I need my medication": "J’ai besoin de mes médicaments",
+  "I am in pain": "J’ai mal",
+  "I am too cold": "J’ai trop froid",
+  "I am too hot": "J’ai trop chaud",
+  "I feel good": "Je me sens bien",
+  "I feel bad": "Je ne me sens pas bien",
+  "I am tired": "Je suis fatigué(e)",
+  "I am happy": "Je suis heureux/heureuse",
+  "I am worried": "Je suis inquiet/inquiète",
+  "I am uncomfortable": "Je suis mal à l’aise",
+  "Yes": "Oui",
+  "No": "Non",
+  "Thank you": "Merci",
+  "Please wait": "Veuillez patienter",
+  "Please repeat that": "Pouvez-vous répéter, s’il vous plaît?",
+  "I understand": "Je comprends",
+  "I don't understand": "Je ne comprends pas",
+  "I need help": "J’ai besoin d’aide",
+  "Please call someone": "Appelez quelqu’un, s’il vous plaît",
+  "Call the doctor": "Appelez le médecin",
+  "It is an emergency": "C’est une urgence"
+};
+function fillDefaultFrench(phrases) {
+  for (const list of Object.values(phrases)) {
+    for (const phrase of list) {
+      const english = phrase && phrase["English"];
+      if (english && !phrase["Français"] && FRENCH_DEFAULTS[english]) {
+        phrase["Français"] = FRENCH_DEFAULTS[english];
+      }
+    }
+  }
+}
+fillDefaultFrench(DEFAULTS.phrases);
+
 /* ───────────────────────── Storage (never crashes if storage is blocked) ───────────────────────── */
 const KEY = "dava_speak_data_v1";
 const KEY_LANG = "dava_speak_lang_v1";
@@ -264,6 +305,8 @@ if (!data.languages["Français"]) data.languages["Français"] = { code: "fr-CA",
 for (const [category, entries] of Object.entries(DEFAULTS.phrases)) {
   if (category.startsWith("Cybersecurity & IT / ") && !data.phrases[category]) data.phrases[category] = clone(entries);
 }
+// Backfill French in older installations while preserving any French text the user entered.
+fillDefaultFrench(data.phrases);
 let lang = load(KEY_LANG);
 if (!lang || !data.languages[lang]) lang = Object.keys(data.languages)[0];
 let editing = false;
